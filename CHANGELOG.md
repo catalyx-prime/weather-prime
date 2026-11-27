@@ -3,6 +3,7 @@
 ## v1.5.2 — 2026-11-27 (EGO v9)
 
 - Add GNOME Shell 51 support
+- Replace the removed `St.BoxLayout` `vertical` property with `orientation: Clutter.Orientation.VERTICAL` (the extension failed to load on 51 with "No property vertical on StBoxLayout")
 
 ## v1.5.1 — 2026-06-20 (EGO v8)
 
