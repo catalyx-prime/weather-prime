@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.5.2 — 2026-11-27 (EGO v9)
+
+- Add GNOME Shell 51 support
+
 ## v1.5.1 — 2026-06-20 (EGO v8)
 
 - Add a homepage URL to metadata so extensions.gnome.org links back to the GitHub repo

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-Weather Prime is a GNOME Shell extension (GNOME 50+) written in GJS (GNOME JavaScript). There is no build step — files are loaded directly by GNOME Shell. No npm, no bundler, no transpiler.
+Weather Prime is a GNOME Shell extension (GNOME 50 and 51) written in GJS (GNOME JavaScript). There is no build step — files are loaded directly by GNOME Shell. No npm, no bundler, no transpiler.
 
 ## Installation / Development Workflow
 
