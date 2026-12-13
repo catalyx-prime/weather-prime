@@ -1352,20 +1352,33 @@ class WeatherPanel {
         // ── Header ────────────────────────────────────────────────────────
         const header = hbox('wp-header');
         this._locationLbl = label('Loading…', 'wp-location');
+        this._locationLbl.y_align = Clutter.ActorAlign.CENTER;
 
+        // Symbolic theme icons rather than '↻'/'⚙' text glyphs: glyph size and
+        // baseline depend on whichever fallback font supplies them, which left
+        // the two buttons mismatched and sitting below the location label.
         this._refreshBtn = new St.Button({
-            label:       '↻',
+            // Bundled glyph, not the theme's view-refresh-symbolic: some third-
+            // party icon themes ship that icon with a hard-coded fill that St
+            // can't recolour, leaving it invisible on the dark panel. The
+            // -symbolic.svg suffix makes St tint it with the CSS colour.
+            child:       new St.Icon({
+                gicon: Gio.FileIcon.new(Gio.File.new_for_path(`${ICON_DIR}/wp-refresh-symbolic.svg`)),
+                style_class: 'wp-icon-btn-icon',
+            }),
             style_class: 'wp-icon-btn',
             reactive:    true,
+            y_align:     Clutter.ActorAlign.CENTER,
         });
-        this._refreshSignalId = this._refreshBtn.connect('clicked', () => this._refreshCb?.());
+        this._refreshBtn.connectObject('clicked', () => this._refreshCb?.(), this);
 
         this._settingsBtn = new St.Button({
-            label:       '⚙',
-            style_class: 'wp-icon-btn wp-settings-btn',
+            child:       new St.Icon({ icon_name: 'emblem-system-symbolic', style_class: 'wp-icon-btn-icon' }),
+            style_class: 'wp-icon-btn',
             reactive:    true,
+            y_align:     Clutter.ActorAlign.CENTER,
         });
-        this._settingsSignalId = this._settingsBtn.connect('clicked', () => this._settingsCb?.());
+        this._settingsBtn.connectObject('clicked', () => this._settingsCb?.(), this);
 
         header.add_child(this._locationLbl);
         header.add_child(spacer());
@@ -1381,7 +1394,6 @@ class WeatherPanel {
         // ── Tab bar ───────────────────────────────────────────────────────
         const tabBar = hbox('wp-tab-bar');
         this._tabBtns      = {};
-        this._tabSignalIds = {};
         [
             ['alerts',     '⚠'],
             ['current',    'Now'],
@@ -1398,7 +1410,7 @@ class WeatherPanel {
                 reactive:    true,
                 can_focus:   true,
             });
-            this._tabSignalIds[id] = btn.connect('clicked', () => this._selectTab(id));
+            btn.connectObject('clicked', () => this._selectTab(id), this);
             this._tabBtns[id] = btn;
             tabBar.add_child(btn);
         });
@@ -1441,18 +1453,9 @@ class WeatherPanel {
 
     destroy() {
         this._stopMapAnimation();
-        if (this._refreshSignalId) {
-            this._refreshBtn.disconnect(this._refreshSignalId);
-            this._refreshSignalId = null;
-        }
-        if (this._settingsSignalId) {
-            this._settingsBtn.disconnect(this._settingsSignalId);
-            this._settingsSignalId = null;
-        }
-        Object.entries(this._tabSignalIds ?? {}).forEach(([id, sid]) => {
-            this._tabBtns[id]?.disconnect(sid);
-        });
-        this._tabSignalIds = null;
+        this._refreshBtn?.disconnectObject(this);
+        this._settingsBtn?.disconnectObject(this);
+        Object.values(this._tabBtns ?? {}).forEach(btn => btn.disconnectObject(this));
         this._tabBtns      = null;
         this._refreshBtn?.destroy();
         this._refreshBtn   = null;
@@ -1492,12 +1495,22 @@ class WeatherPanel {
 
     setLocation(name) { this._locationLbl.set_text(name || 'Unknown'); }
 
+    // Draw data that setData() stored while the menu was closed. Called when
+    // the menu opens so the panel shows the cached payload at once instead of
+    // the startup "Fetching weather…" placeholder until the open-triggered
+    // _fetch finishes (which can wait on slow USNO/AQ requests).
+    renderPending() {
+        if (this._pendingRender && this._data) this.setData(this._data, true);
+    }
+
     setLoading() {
+        this._pendingRender = false;
         this._content.destroy_all_children();
         this._content.add_child(label('Fetching weather…', 'wp-status'));
     }
 
     setError(msg) {
+        this._pendingRender = false;
         this._content.destroy_all_children();
         const box = vbox('wp-error');
         box.add_child(label('⚠️', 'wp-error-icon'));
@@ -1510,7 +1523,9 @@ class WeatherPanel {
         // Background refreshes land while the menu is closed; storing the data
         // is enough then. The panel is rebuilt when the menu opens (open-state-
         // changed → _fetch → setData with render=true), so skipping the full
-        // destroy_all_children/rebuild here avoids wasted work nobody can see.
+        // destroy_all_children/rebuild here avoids wasted work nobody can see;
+        // renderPending() draws it when the menu next opens.
+        this._pendingRender = !render;
         if (!render) return;
         const alerts = data.alerts ?? [];
         this._renderAlertsBanner(alerts);
@@ -1580,8 +1595,7 @@ class WeatherPanel {
                 can_focus:   true,
                 x_expand:    true,
             });
-            const sid = btn.connect('clicked', () => this._selectTab('alerts', idx));
-            btn.connect('destroy', () => btn.disconnect(sid));
+            btn.connectObject('clicked', () => this._selectTab('alerts', idx), btn);
             this._alertsBanner.add_child(btn);
         });
     }
@@ -1964,7 +1978,7 @@ class WeatherPanel {
         const cellSize = Math.floor(tileDisplay / 2);
 
         const grid = new St.BoxLayout({
-            vertical:    true,
+            orientation: Clutter.Orientation.VERTICAL,
             style_class: 'wp-map-stack',
             x_align:     Clutter.ActorAlign.CENTER,
         });
@@ -2021,11 +2035,10 @@ class WeatherPanel {
             x_align:     Clutter.ActorAlign.CENTER,
         });
         const url = site.url(lat, lon, m.zoom);
-        const sid = button.connect('clicked', () => {
+        button.connectObject('clicked', () => {
             try { Gio.AppInfo.launch_default_for_uri(url, null); }
             catch (e) { logError('[WeatherPrime] open map URL failed:', e.message); }
-        });
-        button.connect('destroy', () => button.disconnect(sid));
+        }, button);
         box.add_child(button);
 
         // Play/pause toggle — only meaningful when there's a loop to control.
@@ -2040,8 +2053,7 @@ class WeatherPanel {
                 label:       this._mapUserPaused ? '▶' : '⏸',
                 can_focus:   true,
             });
-            const pid = playBtn.connect('clicked', () => this._toggleMapPlay());
-            playBtn.connect('destroy', () => playBtn.disconnect(pid));
+            playBtn.connectObject('clicked', () => this._toggleMapPlay(), playBtn);
             controls.add_child(playBtn);
             box.add_child(controls);
         }
@@ -2240,14 +2252,9 @@ class WeatherIndicator extends PanelMenu.Button {
         this._cachedLat    = null;
         this._cachedLon    = null;
 
-        // System interface settings for auto color-scheme detection
-        try {
-            this._ifaceSettings   = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-            this._ifaceSettingsId = this._ifaceSettings.connect('changed::color-scheme',
-                () => this._updateTheme());
-        } catch {
-            this._ifaceSettings = null;
-        }
+        // Follow the shell's style variant for auto color-scheme
+        St.Settings.get().connectObject('notify::color-scheme',
+            () => this._updateTheme(), this);
 
         // ── Pill (top bar) ────────────────────────────────────────────────
         const pill = hbox('wp-pill');
@@ -2285,12 +2292,12 @@ class WeatherIndicator extends PanelMenu.Button {
         section.actor.add_child(this._panel.actor);
         this.menu.addMenuItem(section);
 
-        this._menuSignalId = this.menu.connect('open-state-changed', (_m, open) => {
-            if (open) { this._fetch(false); this._ensureMap(); this._panel.resumeMap(); }
+        this.menu.connectObject('open-state-changed', (_m, open) => {
+            if (open) { this._panel.renderPending(); this._fetch(false); this._ensureMap(); this._panel.resumeMap(); }
             else      { this._panel.pauseMap(); this._panel.resetAlertFilter(); }
-        });
+        }, this);
 
-        this._settingsId = this._settings.connect('changed', (_s, key) => {
+        this._settings.connectObject('changed', (_s, key) => {
             // In auto mode _fetch() writes the resolved coords/name back to
             // these keys as a cache. Those self-writes must not wipe the caches
             // and trigger a second full fetch. Manual location edits happen only
@@ -2314,6 +2321,9 @@ class WeatherIndicator extends PanelMenu.Button {
             // reparents the indicator's container between panel boxes. It needs
             // no restyle or refetch here — the data and theme are unaffected.
             if (key === 'panel-position') return;
+            // Likewise detail-panel-position: the extension-level handler only
+            // moves the BoxPointer, so keep the cached data on screen.
+            if (key === 'detail-panel-position') return;
 
             if (key === 'color-scheme' || key === 'panel-size') {
                 this._updateTheme();
@@ -2343,7 +2353,7 @@ class WeatherIndicator extends PanelMenu.Button {
             this._lastMapFetch = 0;
             this._restartTimer();
             this._fetch(true);
-        });
+        }, this);
 
         this._updateTheme();
         // At session startup enable() runs while the shell is still building
@@ -2353,15 +2363,13 @@ class WeatherIndicator extends PanelMenu.Button {
         // startup and can crash it. Defer the first fetch (and the periodic
         // timer) until startup-complete; when we're enabled manually later
         // _startingUp is already false, so this runs immediately.
-        this._startupId = 0;
         if (Main.layoutManager._startingUp) {
-            this._startupId = Main.layoutManager.connect('startup-complete', () => {
-                Main.layoutManager.disconnect(this._startupId);
-                this._startupId = 0;
+            Main.layoutManager.connectObject('startup-complete', () => {
+                Main.layoutManager.disconnectObject(this);
                 if (this._destroyed) return;
                 this._fetch(true);
                 this._startTimer();
-            });
+            }, this);
         } else {
             this._fetch(true);
             this._startTimer();
@@ -2376,12 +2384,8 @@ class WeatherIndicator extends PanelMenu.Button {
         } else if (pref === 'dark') {
             isLight = false;
         } else {
-            // auto: follow org.gnome.desktop.interface color-scheme
-            try {
-                isLight = this._ifaceSettings?.get_string('color-scheme') === 'prefer-light';
-            } catch {
-                isLight = false;
-            }
+            // auto: follow the shell's style variant (respects session-mode overrides)
+            isLight = Main.getStyleVariant() === 'light';
         }
         if (isLight)
             this._panel.actor.add_style_class_name('wp-light');
@@ -2818,20 +2822,11 @@ class WeatherIndicator extends PanelMenu.Button {
         // lock/session-mode flip disables us) bails at its next await instead of
         // touching now-finalized widgets.
         this._destroyed = true;
-        if (this._startupId) {
-            Main.layoutManager.disconnect(this._startupId);
-            this._startupId = 0;
-        }
-        if (this._menuSignalId) {
-            this.menu.disconnect(this._menuSignalId);
-            this._menuSignalId = null;
-        }
-        if (this._timer)      { GLib.source_remove(this._timer); this._timer = null; }
-        if (this._settingsId) { this._settings.disconnect(this._settingsId); this._settingsId = null; }
-        if (this._ifaceSettings && this._ifaceSettingsId) {
-            this._ifaceSettings.disconnect(this._ifaceSettingsId);
-            this._ifaceSettings = null;
-        }
+        Main.layoutManager.disconnectObject(this);
+        this.menu.disconnectObject(this);
+        this._settings.disconnectObject(this);
+        St.Settings.get().disconnectObject(this);
+        if (this._timer) { GLib.source_remove(this._timer); this._timer = null; }
         if (this._geoclue) {
             try { this._geoclue.get_client()?.stop(); } catch { /* no client under portal */ }
             this._geoclue = null;
@@ -2858,12 +2853,12 @@ export default class WeatherPrimeExtension extends Extension {
         this._indicator = new WeatherIndicator(this);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
         this._reposition();
-        this._posChangedId = this._settings.connect('changed::panel-position',
-            () => this._reposition());
+        this._settings.connectObject('changed::panel-position',
+            () => this._reposition(), this);
         this._installDetailPanelOverride();
         this._applyDetailPanelPosition();
-        this._detailPosChangedId = this._settings.connect('changed::detail-panel-position',
-            () => this._applyDetailPanelPosition());
+        this._settings.connectObject('changed::detail-panel-position',
+            () => this._applyDetailPanelPosition(), this);
     }
 
     // Pin the detail panel (the drop-down menu's BoxPointer) to a fixed screen
@@ -2991,14 +2986,7 @@ export default class WeatherPrimeExtension extends Extension {
     }
 
     disable() {
-        if (this._posChangedId) {
-            this._settings?.disconnect(this._posChangedId);
-            this._posChangedId = null;
-        }
-        if (this._detailPosChangedId) {
-            this._settings?.disconnect(this._detailPosChangedId);
-            this._detailPosChangedId = null;
-        }
+        this._settings?.disconnectObject(this);
         // Restore the stock BoxPointer._reposition we wrapped in enable().
         const bp = this._indicator?.menu?._boxPointer;
         if (bp && this._origReposition) {
@@ -3006,7 +2994,10 @@ export default class WeatherPrimeExtension extends Extension {
             bp.remove_style_class_name('wp-detail-pinned');
         }
         this._origReposition = null;
+        _session?.abort();
         _session = null;
+        _noaaStations = null;
+        ICON_DIR = null;
         this._indicator?.destroy();
         this._indicator = null;
         this._settings = null;

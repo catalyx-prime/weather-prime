@@ -4,6 +4,9 @@
 
 - Add GNOME Shell 51 support
 - Replace the removed `St.BoxLayout` `vertical` property with `orientation: Clutter.Orientation.VERTICAL` (the extension failed to load on 51 with "No property vertical on StBoxLayout")
+- Fix the Map tab on GNOME 51 (its radar grid still used the removed `vertical` property)
+- Show cached weather as soon as the menu opens instead of "Fetching weather…" until a tab was clicked
+- Fix the drop-down's refresh and settings buttons rendering at mismatched sizes and sitting below the location name (now symbolic theme icons, vertically centred)
 
 ## v1.5.1 — 2026-06-20 (EGO v8)
 

@@ -71,19 +71,18 @@
 .wp-icon-btn {
     background: transparent;
     border: none;
-    font-size: 15px;
     color: rgba(255, 255, 255, 0.6);
-    padding: 0 4px;
+    padding: 4px;
     border-radius: 6px;
+}
+
+.wp-icon-btn-icon {
+    icon-size: 16px;
 }
 
 .wp-icon-btn:hover {
     color: white;
     background-color: rgba(255, 255, 255, 0.1);
-}
-
-.wp-settings-btn {
-    font-size: 22px;
 }
 
 /* kept for back-compat if any code uses the old class name */
@@ -843,14 +842,17 @@
     font-size: 16px;
 }
 
-.wp-panel.wp-medium .wp-icon-btn,
 .wp-panel.wp-medium .wp-refresh-btn {
     font-size: 19px;
     padding: 0 5px;
 }
 
-.wp-panel.wp-medium .wp-settings-btn {
-    font-size: 28px;
+.wp-panel.wp-medium .wp-icon-btn {
+    padding: 5px;
+}
+
+.wp-panel.wp-medium .wp-icon-btn-icon {
+    icon-size: 20px;
 }
 
 .wp-panel.wp-medium .wp-alerts-banner {
@@ -1200,14 +1202,17 @@
     font-size: 20px;
 }
 
-.wp-panel.wp-large .wp-icon-btn,
 .wp-panel.wp-large .wp-refresh-btn {
     font-size: 23px;
     padding: 0 6px;
 }
 
-.wp-panel.wp-large .wp-settings-btn {
-    font-size: 33px;
+.wp-panel.wp-large .wp-icon-btn {
+    padding: 6px;
+}
+
+.wp-panel.wp-large .wp-icon-btn-icon {
+    icon-size: 24px;
 }
 
 .wp-panel.wp-large .wp-alerts-banner {
