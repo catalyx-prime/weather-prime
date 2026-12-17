@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.5.3 — 2026-12-17 (GitHub only; metadata version 2)
+
+- Pin `metadata.json` `version` to 2 for every release from now on, so the GNOME Shell extension updater doesn't replace this build with the older extensions.gnome.org release. Weather Prime is now distributed only from GitHub, because extensions.gnome.org does not accept AI-generated extensions
+
 ## v1.5.2 — 2026-11-27 (EGO v9)
 
 - Add GNOME Shell 51 support
