@@ -31,10 +31,14 @@ Weather Prime is distributed from GitHub only. It is not available on extensions
 
 ### From a GitHub release (recommended)
 
-1. Download the `weather-prime-vX.Y.Z.zip` file from the [latest release](https://github.com/catalyx-prime/weather-prime/releases/latest).
-2. Install it and compile its settings schema (replace `vX.Y.Z` with the version you downloaded):
+1. Download the zip for the [latest release](https://github.com/catalyx-prime/weather-prime/releases/latest). Set `VERSION` to that release's tag (for example `v1.5.3`):
    ```bash
-   gnome-extensions install --force weather-prime-vX.Y.Z.zip
+   VERSION=vX.Y.Z
+   curl -LO "https://github.com/catalyx-prime/weather-prime/releases/download/${VERSION}/weather-prime-${VERSION}.zip"
+   ```
+2. Install it and compile its settings schema, in the same terminal:
+   ```bash
+   gnome-extensions install --force "weather-prime-${VERSION}.zip"
    glib-compile-schemas ~/.local/share/gnome-shell/extensions/weather-prime@weather-prime/schemas/
    ```
 3. Log out and back in. On Wayland this is the only way to load a new or updated extension.
