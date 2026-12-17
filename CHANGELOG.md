@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.4 — 2026-12-17 (GitHub only; metadata version 2)
 
 - Add an update check: once a day, Weather Prime asks GitHub for the latest release. When it's newer than the running version, the drop-down shows an "Update available" banner that opens the release page, and a small dot appears on the top-bar pill. Turn it off with **Check for updates** in Preferences → Appearance → Updates
 - Add `version-name` to `metadata.json` to carry the release number, since `version` stays pinned at 2
