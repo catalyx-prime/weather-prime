@@ -73,6 +73,7 @@ WeatherPrimeExtension          ← ES module default export; enable()/disable() 
 - `_cachedUsno`/`_lastUsnoDay` — USNO astronomy on its own **once-per-calendar-day** cadence (not a TTL, not configurable; gated by `usnoDayKey()`). A manual refresh (`force`) bypasses the day gate; the `_busy` guard still blocks overlapping fetches. A failed fetch leaves the cache untouched so the next `_fetch` retries instead of waiting out the day.
 - `_cachedLat`/`_cachedLon` — last resolved coords; if these change between `_fetch()` runs, **all caches (including USNO, since solar noon is location-specific) are invalidated** so a GeoClue move doesn't serve stale data for the old location.
 - A `GLib.timeout_add_seconds` periodic refresh timer whose period is `min(weather, aq, map)`
+- `_updateTimer` — a separate daily GitHub release check (`_startUpdateChecks` → `_checkForUpdate`), gated by `check-updates`. It compares the latest release's tag with `metadata.json` `version-name` and, when newer, shows the drop-down's update banner (`WeatherPanel.setUpdate`) and the pill's `wp-pill-update-dot`. A failed check leaves the current state alone
 - GSettings `changed` signal to invalidate cache and re-fetch on any preference change
 
 **`WeatherPanel`** is a plain JS class (not GObject). It receives parsed data via `setData()` and re-renders the active tab. Its `destroy()` must be called explicitly when `WeatherIndicator` is destroyed.
@@ -178,7 +179,12 @@ Defined in `schemas/org.gnome.shell.extensions.weather-prime.gschema.xml`. Key o
 | `panel-size` | string | `original` | `original`, `medium` (1.25×), or `large` (1.5× drop-down content) |
 | `detail-panel-position` | string | `default` | Where the drop-down detail panel appears. `default` keeps the stock pill-anchored BoxPointer; the nine `<row>-<col>` values (`top`/`middle`/`bottom` × `left`/`center`/`right`) pin it to that cell of the work area (monitor minus top bar) on the pill's screen, arrow flattened. Implemented by wrapping `BoxPointer._reposition` (see `_repositionDetailPanel`) |
 | `daily-descriptions` | bool | `true` | Show the per-day written description (NWS narrative / provider label) under each row of the 7-day forecast. When off, `WeatherPanel._renderDaily` skips the `wp-day-desc` label |
+| `check-updates` | bool | `true` | Daily check of the GitHub "latest release" API; a newer tag than `version-name` shows the update banner and pill dot. Turning it off hides both |
 | `map-website` | string | `windy` | Which external site the Map tab opens on click: `windy`, `zoom-earth`, `ventusky`, `rainviewer`, `weather-com`, `wunderground`, `nws` |
+
+### Versioning
+
+`metadata.json` `version` stays at **2** for every release: that's the last version extensions.gnome.org approved, and keeping it there stops GNOME's updater from replacing the GitHub build. The release number lives in `version-name` (e.g. `"1.5.3"`), which the update check compares with the GitHub release tag (`v1.5.3`). **Bump `version-name` with every release**, or installs of the new build will keep reporting an update.
 
 After editing the schema XML, always recompile: `glib-compile-schemas <path>/schemas/`.
 
@@ -198,5 +204,6 @@ After editing the schema XML, always recompile: `glib-compile-schemas <path>/sch
 | RainViewer (`api.rainviewer.com`) | No | Precipitation radar tiles for the Map tab; 10-minute publish cadence |
 | Esri World Imagery | No | Satellite base layer under the radar tiles on the Map tab |
 | NWS (`api.weather.gov`) | No | US weather alerts; also the plain-language daily narrative on the Daily tab (`/points` → forecast URL → daytime `detailedForecast` per day). US only — non-US points 404, so the provider's short WMO/condition label stands |
+| GitHub (`api.github.com/repos/catalyx-prime/weather-prime/releases/latest`) | No | Once-a-day update check (`check-updates`). Unauthenticated limit is 60 requests/hour per IP |
 | Nominatim / OpenStreetMap | No | Reverse geocoding for auto location display name |
 | Open-Meteo Geocoding | No | City search in Preferences |

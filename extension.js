@@ -330,6 +330,42 @@ function fetchJSON(url, headers = null) {
     });
 }
 
+// ── Update check (GitHub releases) ────────────────────────────────────────
+
+// Weather Prime ships from GitHub only (extensions.gnome.org can't host it), so
+// GNOME's built-in updater never sees new releases. Instead, once a day, ask
+// GitHub for the latest published release and compare its tag with the
+// running build's metadata.json "version-name" (the integer "version" is
+// pinned at 2 and says nothing about the release).
+const REPO_URL           = 'https://github.com/catalyx-prime/weather-prime';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/catalyx-prime/weather-prime/releases/latest';
+const UPDATE_CHECK_SECS  = 24 * 60 * 60;
+
+// 'v1.5.3' / '1.5.3' → [1, 5, 3]; null if there's no leading dotted number.
+function parseVersion(v) {
+    const m = /^v?(\d+(?:\.\d+)*)/.exec(String(v ?? '').trim());
+    return m ? m[1].split('.').map(Number) : null;
+}
+
+// <0, 0, >0 like a sort comparator; missing parts count as 0 (1.5 == 1.5.0).
+function compareVersions(a, b) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        const d = (a[i] ?? 0) - (b[i] ?? 0);
+        if (d) return d;
+    }
+    return 0;
+}
+
+// Resolves { tag, url } for the latest non-draft, non-prerelease release.
+// Only a release page inside this repo is trusted as the click target.
+async function fetchLatestRelease() {
+    const r = await fetchJSON(LATEST_RELEASE_API, {'Accept': 'application/vnd.github+json'});
+    const url = typeof r?.html_url === 'string' && r.html_url.startsWith(`${REPO_URL}/releases/`)
+        ? r.html_url
+        : `${REPO_URL}/releases/latest`;
+    return { tag: String(r?.tag_name ?? ''), url };
+}
+
 // ── Open-Meteo ────────────────────────────────────────────────────────────
 
 function buildOpenMeteoUrl(lat, lon, unit) {
@@ -1331,6 +1367,8 @@ class WeatherPanel {
         this._alertFilter = null;
         this._refreshCb  = null;
         this._settingsCb = null;
+        this._updateCb   = null;   // indicator hook: open a release page URL
+        this._updateUrl  = null;
 
         // Radar loop animation state (see _startMapAnimation).
         this._mapAnimId     = null;
@@ -1385,6 +1423,30 @@ class WeatherPanel {
         header.add_child(this._refreshBtn);
         header.add_child(this._settingsBtn);
         this.actor.add_child(header);
+
+        // ── Update banner ─────────────────────────────────────────────────
+        // Shown when GitHub has a newer release than the running build (see
+        // WeatherIndicator._checkForUpdate); clicking opens the release page.
+        const updateRow = hbox('wp-update-row');
+        this._updateLbl = label('', 'wp-update-text');
+        this._updateLbl.y_align = Clutter.ActorAlign.CENTER;
+        const updateMore = label('View release →', 'wp-update-more');
+        updateMore.y_align = Clutter.ActorAlign.CENTER;
+        updateRow.add_child(this._updateLbl);
+        updateRow.add_child(spacer());
+        updateRow.add_child(updateMore);
+        this._updateBanner = new St.Button({
+            child:       updateRow,
+            style_class: 'wp-update-banner',
+            reactive:    true,
+            can_focus:   true,
+            x_expand:    true,
+        });
+        this._updateBanner.connectObject('clicked', () => {
+            if (this._updateUrl) this._updateCb?.(this._updateUrl);
+        }, this);
+        this._updateBanner.hide();
+        this.actor.add_child(this._updateBanner);
 
         // ── Alerts banner ─────────────────────────────────────────────────
         this._alertsBanner = vbox('wp-alerts-banner');
@@ -1455,12 +1517,16 @@ class WeatherPanel {
         this._stopMapAnimation();
         this._refreshBtn?.disconnectObject(this);
         this._settingsBtn?.disconnectObject(this);
+        this._updateBanner?.disconnectObject(this);
         Object.values(this._tabBtns ?? {}).forEach(btn => btn.disconnectObject(this));
         this._tabBtns      = null;
         this._refreshBtn?.destroy();
         this._refreshBtn   = null;
         this._settingsBtn?.destroy();
         this._settingsBtn  = null;
+        this._updateBanner?.destroy();
+        this._updateBanner = null;
+        this._updateLbl    = null;
         this._scroll?.destroy();
         this._scroll       = null;
         this._locationLbl  = null;
@@ -1473,6 +1539,17 @@ class WeatherPanel {
     onRefresh(cb)  { this._refreshCb  = cb; }
     onSettings(cb) { this._settingsCb = cb; }
     onMapRequest(cb) { this._mapRequestCb = cb; }
+    onUpdateOpen(cb) { this._updateCb = cb; }
+
+    // rel = { tag, url } of a newer GitHub release, or null to hide the banner.
+    setUpdate(rel) {
+        if (!this._updateBanner) return;
+        this._updateUrl = rel?.url ?? null;
+        if (!rel) { this._updateBanner.hide(); return; }
+        const tag = rel.tag.startsWith('v') ? rel.tag : `v${rel.tag}`;
+        this._updateLbl.text = `⬆ Update available: ${tag}`;
+        this._updateBanner.show();
+    }
 
     get activeTab() { return this._tab; }
 
@@ -2240,6 +2317,7 @@ class WeatherIndicator extends PanelMenu.Button {
         this._geoLat   = null;   // coords of the last reverse-geocode; skip re-geocoding when unchanged
         this._geoLon   = null;
         this._mapBusy  = false;  // guards the lazy radar fetch
+        this._updateTimer = null; // daily GitHub release check (see _startUpdateChecks)
 
         this._cachedParsed = null;
         this._lastFetch    = 0;
@@ -2276,7 +2354,15 @@ class WeatherIndicator extends PanelMenu.Button {
 
         pill.add_child(this._pillIcon);
         pill.add_child(this._pillTemp);
+        // Small accent dot shown while a newer GitHub release is available.
+        this._pillUpdateDot = new St.Widget({
+            style_class: 'wp-pill-update-dot',
+            y_align:     Clutter.ActorAlign.CENTER,
+            visible:     false,
+        });
+
         pill.add_child(this._pillAlert);
+        pill.add_child(this._pillUpdateDot);
         this.add_child(pill);
         this.set_clip_to_allocation(false);
 
@@ -2285,6 +2371,11 @@ class WeatherIndicator extends PanelMenu.Button {
         this._panel.onRefresh(()  => { this._fetch(true); this._ensureMap(); });
         this._panel.onSettings(() => this._ext.openPreferences());
         this._panel.onMapRequest(() => this._ensureMap());
+        this._panel.onUpdateOpen(url => {
+            this.menu.close();
+            try { Gio.AppInfo.launch_default_for_uri(url, null); }
+            catch (e) { logError('[WeatherPrime] open release URL failed:', e.message); }
+        });
         this._panel.setMapWebsite(this._settings.get_string('map-website'));
         this._panel.setShowDailyDesc(this._settings.get_boolean('daily-descriptions'));
 
@@ -2315,6 +2406,11 @@ class WeatherIndicator extends PanelMenu.Button {
             }
             if (key === 'daily-descriptions') {
                 this._panel.setShowDailyDesc(this._settings.get_boolean('daily-descriptions'));
+                return;
+            }
+            // Update checking is independent of the weather data.
+            if (key === 'check-updates') {
+                this._startUpdateChecks();
                 return;
             }
             // panel-position is owned by the extension-level handler, which
@@ -2369,11 +2465,47 @@ class WeatherIndicator extends PanelMenu.Button {
                 if (this._destroyed) return;
                 this._fetch(true);
                 this._startTimer();
+                this._startUpdateChecks();
             }, this);
         } else {
             this._fetch(true);
             this._startTimer();
+            this._startUpdateChecks();
         }
+    }
+
+    // Check GitHub now and then once a day while check-updates is on; when it's
+    // off, stop the timer and hide any banner/dot already shown.
+    _startUpdateChecks() {
+        if (this._updateTimer) { GLib.source_remove(this._updateTimer); this._updateTimer = null; }
+        if (!this._settings.get_boolean('check-updates')) { this._setUpdate(null); return; }
+        this._checkForUpdate();
+        this._updateTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, UPDATE_CHECK_SECS, () => {
+            this._checkForUpdate();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    async _checkForUpdate() {
+        const current = parseVersion(this._ext.metadata['version-name']);
+        if (!current) return;   // no version-name (e.g. a dev checkout): nothing to compare
+        let rel;
+        try {
+            rel = await fetchLatestRelease();
+        } catch (e) {
+            // Offline / rate-limited / no releases: keep whatever is shown and
+            // try again at the next daily tick.
+            logError('[WeatherPrime] update check failed:', e.message);
+            return;
+        }
+        if (this._destroyed || !this._settings.get_boolean('check-updates')) return;
+        const latest = parseVersion(rel.tag);
+        this._setUpdate(latest && compareVersions(latest, current) > 0 ? rel : null);
+    }
+
+    _setUpdate(rel) {
+        this._pillUpdateDot.visible = !!rel;
+        this._panel?.setUpdate(rel);
     }
 
     _updateTheme() {
@@ -2827,6 +2959,7 @@ class WeatherIndicator extends PanelMenu.Button {
         this._settings.disconnectObject(this);
         St.Settings.get().disconnectObject(this);
         if (this._timer) { GLib.source_remove(this._timer); this._timer = null; }
+        if (this._updateTimer) { GLib.source_remove(this._updateTimer); this._updateTimer = null; }
         if (this._geoclue) {
             try { this._geoclue.get_client()?.stop(); } catch { /* no client under portal */ }
             this._geoclue = null;

@@ -21,6 +21,14 @@
     padding-left: 3px;
 }
 
+/* Accent dot after the temperature while a newer GitHub release is available. */
+.wp-pill-update-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: #4FC3F7;
+}
+
 /* When the detail panel is pinned to a fixed screen location (detail-panel-
    position != default) the arrow no longer points at the pill, so flatten it
    to zero rise. Applied to the BoxPointer itself by _applyDetailPanelPosition. */
@@ -146,6 +154,34 @@
     font-size: 10px;
     color: rgba(255, 220, 100, 0.6);
     padding-top: 2px;
+}
+
+/* ── Update banner ──────────────────────────────────────────────────────── */
+
+.wp-update-banner {
+    padding: 6px 14px;
+    border-bottom: 1px solid rgba(79, 195, 247, 0.3);
+    background-color: rgba(79, 195, 247, 0.08);
+}
+
+.wp-update-banner:hover,
+.wp-update-banner:focus {
+    background-color: rgba(79, 195, 247, 0.16);
+}
+
+.wp-update-row {
+    spacing: 8px;
+}
+
+.wp-update-text {
+    font-size: 12px;
+    font-weight: bold;
+    color: #4FC3F7;
+}
+
+.wp-update-more {
+    font-size: 10px;
+    color: rgba(130, 210, 250, 0.7);
 }
 
 /* ── Alerts tab (full text) ─────────────────────────────────────────────── */
@@ -643,6 +679,24 @@
     background-color: rgba(255, 180, 0, 0.12);
 }
 
+.wp-panel.wp-light .wp-update-banner {
+    border-bottom-color: rgba(2, 119, 189, 0.3);
+    background-color: rgba(2, 136, 209, 0.08);
+}
+
+.wp-panel.wp-light .wp-update-banner:hover,
+.wp-panel.wp-light .wp-update-banner:focus {
+    background-color: rgba(2, 136, 209, 0.16);
+}
+
+.wp-panel.wp-light .wp-update-text {
+    color: #0277BD;
+}
+
+.wp-panel.wp-light .wp-update-more {
+    color: rgba(1, 87, 155, 0.8);
+}
+
 .wp-panel.wp-light .wp-alert-button:hover {
     background-color: rgba(180, 100, 0, 0.12);
 }
@@ -866,6 +920,18 @@
 
 .wp-panel.wp-medium .wp-alert-title-row {
     spacing: 8px;
+}
+
+.wp-panel.wp-medium .wp-update-banner {
+    padding: 8px 18px;
+}
+
+.wp-panel.wp-medium .wp-update-text {
+    font-size: 15px;
+}
+
+.wp-panel.wp-medium .wp-update-more {
+    font-size: 13px;
 }
 
 .wp-panel.wp-medium .wp-alert-badge {
@@ -1226,6 +1292,18 @@
 
 .wp-panel.wp-large .wp-alert-title-row {
     spacing: 9px;
+}
+
+.wp-panel.wp-large .wp-update-banner {
+    padding: 9px 21px;
+}
+
+.wp-panel.wp-large .wp-update-text {
+    font-size: 18px;
+}
+
+.wp-panel.wp-large .wp-update-more {
+    font-size: 15px;
 }
 
 .wp-panel.wp-large .wp-alert-badge {

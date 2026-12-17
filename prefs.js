@@ -436,6 +436,18 @@ export default class WeatherPrimePreferences extends ExtensionPreferences {
         ]));
         page.add(mapGroup);
 
+        const updatesGroup = new Adw.PreferencesGroup({
+            title:       'Updates',
+            description: 'Weather Prime is distributed from GitHub, so GNOME does not update it automatically.',
+        });
+        const updatesRow = new Adw.SwitchRow({
+            title:    'Check for updates',
+            subtitle: 'Once a day, ask GitHub for the latest release and show a banner when a newer version is available',
+        });
+        settings.bind('check-updates', updatesRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        updatesGroup.add(updatesRow);
+        page.add(updatesGroup);
+
         const unitsGroup = new Adw.PreferencesGroup({title: 'Units'});
         unitsGroup.add(makeComboRow('Temperature', 'Unit for all temperature values', 'temperature-unit', [
             {label: 'Fahrenheit (°F)', value: 'fahrenheit'},

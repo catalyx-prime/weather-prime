@@ -32,6 +32,7 @@
     <key name="panel-size" type="s"><default>'original'</default><summary>Drop-down panel size: original, medium (1.25x), or large (1.5x)</summary></key>
     <key name="detail-panel-position" type="s"><default>'default'</default><summary>Where the detail panel appears: default (drop down from the pill), or pinned to a screen location — top-left, top-center, top-right, middle-left, middle-center, middle-right, bottom-left, bottom-center, bottom-right</summary></key>
     <key name="daily-descriptions" type="b"><default>true</default><summary>Show the per-day written description under each row of the 7-day forecast</summary></key>
+    <key name="check-updates" type="b"><default>true</default><summary>Check GitHub once a day for a newer Weather Prime release and show an update banner</summary></key>
     <key name="map-website" type="s"><default>'windy'</default><summary>Interactive map website to open on map tap</summary></key>
   </schema>
 </schemalist>
