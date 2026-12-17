@@ -1,6 +1,6 @@
 # Weather Prime
 
-A clean, feature-rich weather extension for GNOME Shell 50+.
+A clean, feature-rich weather extension for GNOME Shell 50 and 51.
 
 ## Features
 
