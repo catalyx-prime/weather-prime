@@ -27,10 +27,25 @@ A clean, feature-rich weather extension for GNOME Shell 50+.
 
 ## Installation
 
-### From extensions.gnome.org
-Search for **Weather Prime** and install directly from the browser extension.
+Weather Prime is distributed from GitHub only. It is not available on extensions.gnome.org, which does not accept AI-generated extensions.
 
-### Manual
+### From a GitHub release (recommended)
+
+1. Download the `weather-prime-vX.Y.Z.zip` file from the [latest release](https://github.com/catalyx-prime/weather-prime/releases/latest).
+2. Install it and compile its settings schema (replace `vX.Y.Z` with the version you downloaded):
+   ```bash
+   gnome-extensions install --force weather-prime-vX.Y.Z.zip
+   glib-compile-schemas ~/.local/share/gnome-shell/extensions/weather-prime@weather-prime/schemas/
+   ```
+3. Log out and back in. On Wayland this is the only way to load a new or updated extension.
+4. Enable it:
+   ```bash
+   gnome-extensions enable weather-prime@weather-prime
+   ```
+
+To update, repeat steps 1–3 with the newer release. Updates are not automatic, since GNOME's built-in updater only checks extensions.gnome.org.
+
+### From source
 ```bash
 git clone https://github.com/catalyx-prime/weather-prime.git
 cd weather-prime
